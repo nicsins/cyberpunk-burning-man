@@ -43,9 +43,20 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg);
 .bottom { position: absolute; left: 0; right: 0; bottom: 0; align-items: flex-end; }
 .brand { display: flex; gap: 12px; align-items: center; }
 .logo {
-  font-family: Orbitron, sans-serif; width: 44px; height: 44px;
-  display: grid; place-items: center; border: 1px solid var(--pink);
-  color: var(--pink); text-shadow: 0 0 12px var(--pink);
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  font-family: Orbitron, sans-serif;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--pink);
+  color: var(--pink);
+  text-shadow: 0 0 12px var(--pink);
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  overflow: hidden;
 }
 .brand strong { display: block; font-family: Orbitron, sans-serif; letter-spacing: .12em; font-size: 13px; }
 .brand small, #phase-label { color: var(--cyan); font-size: 11px; }
@@ -74,9 +85,15 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg);
 }
 #inv { text-align: right; }
 #cross {
-  position: absolute; left: 50%; bottom: 48%; width: 10px; height: 10px;
-  border: 1px solid var(--cyan); transform: translate(-50%, -50%) rotate(45deg);
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--cyan);
+  transform: translate(-50%, -50%) rotate(45deg);
   opacity: .55;
+  z-index: 11;
 }
 
 .panel {

@@ -63,7 +63,13 @@ scene.add(pink);
 
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(70, 64),
-  new THREE.MeshStandardMaterial({ color: 0x0a1020, metalness: 0.3, roughness: 0.7 })
+  new THREE.MeshStandardMaterial({
+    color: 0x182840,
+    emissive: 0x0c1628,
+    emissiveIntensity: 0.22,
+    metalness: 0.35,
+    roughness: 0.62,
+  })
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
@@ -209,8 +215,7 @@ function buildFigureFallback(kind) {
   return g;
 }
 
-function figure(kind) {
-  const g = new THREE.Group();
+function equipFigure(g, kind) {
   const fallback = buildFigureFallback(kind);
   g.add(fallback);
   g.userData.fallback = fallback;
@@ -224,6 +229,11 @@ function figure(kind) {
   gun.visible = false;
   g.add(gun);
   g.userData.gun = gun;
+}
+
+function figure(kind) {
+  const g = new THREE.Group();
+  equipFigure(g, kind);
   return g;
 }
 
@@ -315,11 +325,11 @@ function spawnEnemy() {
     new THREE.TetrahedronGeometry(0.45),
     new THREE.MeshStandardMaterial({ color: 0x662244, emissive: 0xff2244, emissiveIntensity: 0.4 })
   );
-  fallback.position.y = 0.5;
   e.add(fallback);
   e.userData.fallback = fallback;
-  attachBillboard(e, "./sprites/hostile.png", 1.05);
-  e.position.set(Math.cos(a) * 28, 0, Math.sin(a) * 28);
+  // Hit/collision center at y=0.5 (same as live); sprite offset down so feet stay on the sand.
+  attachBillboard(e, "./sprites/hostile.png", 1.05, -0.5);
+  e.position.set(Math.cos(a) * 28, 0.5, Math.sin(a) * 28);
   e.userData.hp = 3;
   e.userData.mode = "seek";
   e.userData.carry = false;
@@ -715,13 +725,11 @@ $("pick-dragon").onclick = () => start("dragon");
 
 function start(species) {
   state.species = species;
-  scene.remove(player);
-  const next = figure(species);
-  next.position.copy(player.position);
-  player.clear();
   while (player.children.length) player.remove(player.children[0]);
-  next.children.slice().forEach((c) => player.add(c));
-  player.userData.gun = next.userData.gun;
+  delete player.userData.sprite;
+  equipFigure(player, species);
+  if (!player.parent) scene.add(player);
+  if (player.userData.gun) player.userData.gun.visible = state.weapon;
   if (species === "dragon") dragonMount.visible = false;
   $("boot").style.display = "none";
   canvas.requestPointerLock();
