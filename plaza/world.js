@@ -43,7 +43,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.18;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x03040a);
@@ -52,8 +52,9 @@ scene.fog = new THREE.FogExp2(0x050712, 0.018);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 400);
 const clock = new THREE.Clock();
 
-scene.add(new THREE.AmbientLight(0x446688, 0.55));
-const neon = new THREE.PointLight(0x2ef6ff, 2.2, 40);
+scene.add(new THREE.AmbientLight(0x6688aa, 0.82));
+scene.add(new THREE.HemisphereLight(0x9ec8ff, 0x1a2535, 0.72));
+const neon = new THREE.PointLight(0x2ef6ff, 2.4, 40);
 neon.position.set(0, 8, 0);
 scene.add(neon);
 const pink = new THREE.PointLight(0xff2ea6, 1.6, 36);
@@ -62,7 +63,13 @@ scene.add(pink);
 
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(70, 64),
-  new THREE.MeshStandardMaterial({ color: 0x0a1020, metalness: 0.3, roughness: 0.7 })
+  new THREE.MeshStandardMaterial({
+    color: 0x182840,
+    emissive: 0x0c1628,
+    emissiveIntensity: 0.22,
+    metalness: 0.35,
+    roughness: 0.62,
+  })
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
@@ -108,6 +115,42 @@ for (let i = 0; i < 12; i++) {
   scene.add(o);
 }
 
+const texLoader = new THREE.TextureLoader();
+
+function attachBillboard(parent, url, height, baseY = 0) {
+  const fallback = parent.userData.fallback;
+  texLoader.load(
+    url,
+    (tex) => {
+      const aspect = tex.image.width / tex.image.height;
+      const w = height * aspect;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        alphaTest: 0.06,
+        depthWrite: false,
+      });
+      const spr = new THREE.Sprite(mat);
+      spr.scale.set(w, height, 1);
+      spr.position.y = baseY + height * 0.5;
+      parent.add(spr);
+      parent.userData.sprite = spr;
+      if (fallback) {
+        if (Array.isArray(fallback)) fallback.forEach((m) => { m.visible = false; });
+        else fallback.visible = false;
+      }
+    },
+    undefined,
+    () => {
+      if (fallback) {
+        if (Array.isArray(fallback)) fallback.forEach((m) => { m.visible = true; });
+        else fallback.visible = true;
+      }
+    }
+  );
+}
+
 function makeEffigy() {
   const g = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: 0x4a2a18, roughness: 0.9 });
@@ -121,6 +164,8 @@ function makeEffigy() {
   glow.position.y = 4;
   g.add(pole, arms, head, glow);
   g.userData.glow = glow;
+  g.userData.fallback = [pole, arms, head];
+  attachBillboard(g, "./sprites/the_man.png", 4.8, 0.2);
   g.position.set(0, 0, 0);
   scene.add(g);
   return g;
@@ -134,7 +179,7 @@ const firePts = new THREE.Points(
 firePts.position.y = 2;
 scene.add(firePts);
 
-function figure(kind) {
+function buildFigureFallback(kind) {
   const g = new THREE.Group();
   if (kind === "panda") {
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 16), new THREE.MeshStandardMaterial({ color: 0xf2f2f2 }));
@@ -167,6 +212,15 @@ function figure(kind) {
     wingR.position.set(0.55, 0.9, 0);
     g.add(body, head, snout, wingL, wingR);
   }
+  return g;
+}
+
+function equipFigure(g, kind) {
+  const fallback = buildFigureFallback(kind);
+  g.add(fallback);
+  g.userData.fallback = fallback;
+  const height = kind === "panda" ? 1.35 : 1.48;
+  attachBillboard(g, `./sprites/${kind}.png`, height);
   const gun = new THREE.Mesh(
     new THREE.BoxGeometry(0.12, 0.12, 0.55),
     new THREE.MeshStandardMaterial({ color: 0x2ef6ff, emissive: 0x2ef6ff, emissiveIntensity: 0.5 })
@@ -175,6 +229,11 @@ function figure(kind) {
   gun.visible = false;
   g.add(gun);
   g.userData.gun = gun;
+}
+
+function figure(kind) {
+  const g = new THREE.Group();
+  equipFigure(g, kind);
   return g;
 }
 
@@ -187,7 +246,11 @@ function makeDrone() {
   const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshStandardMaterial({ color: 0x2ef6ff, emissive: 0x2ef6ff, emissiveIntensity: 0.5 }));
   const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.04, 8, 20), new THREE.MeshBasicMaterial({ color: 0xff2ea6 }));
   ringM.rotation.x = Math.PI / 2;
-  g.add(body, ringM);
+  const fallback = new THREE.Group();
+  fallback.add(body, ringM);
+  g.add(fallback);
+  g.userData.fallback = fallback;
+  attachBillboard(g, "./sprites/enemy-drone.png", 0.95);
   g.position.set(12, 3.2, 8);
   scene.add(g);
   return g;
@@ -226,19 +289,24 @@ const npcs = [
   { id: "nova", name: "NOVA", role: "Architect", color: 0x2ef6ff, pos: new THREE.Vector3(-6, 0, -6) },
   { id: "lin", name: "LIN", role: "Liaison", color: 0xb56bff, pos: new THREE.Vector3(0, 0, 18) },
 ];
-npcs.forEach((n) => {
+const npcSpriteUrls = ["./sprites/cbm_npc_fox.png", "./sprites/cbm_npc_shaman.png"];
+npcs.forEach((n, idx) => {
+  const root = new THREE.Group();
+  root.position.copy(n.pos);
   const body = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.28, 0.7, 6, 10),
     new THREE.MeshStandardMaterial({ color: n.color, emissive: n.color, emissiveIntensity: 0.35 })
   );
-  body.position.copy(n.pos);
   body.position.y = 0.65;
+  root.add(body);
+  root.userData.fallback = body;
+  attachBillboard(root, npcSpriteUrls[idx % 2], 1.32);
   const halo = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.03, 8, 16), new THREE.MeshBasicMaterial({ color: n.color }));
   halo.rotation.x = Math.PI / 2;
   halo.position.copy(n.pos);
   halo.position.y = 1.55;
-  scene.add(body, halo);
-  n.mesh = body;
+  scene.add(root, halo);
+  n.mesh = root;
   n.halo = halo;
   n.douseCool = 0;
 });
@@ -252,12 +320,20 @@ const booms = [];
 function spawnEnemy() {
   if (enemies.length >= 10) return;
   const a = Math.random() * Math.PI * 2;
-  const e = new THREE.Mesh(
+  const e = new THREE.Group();
+  const fallback = new THREE.Mesh(
     new THREE.TetrahedronGeometry(0.45),
     new THREE.MeshStandardMaterial({ color: 0x662244, emissive: 0xff2244, emissiveIntensity: 0.4 })
   );
+  e.add(fallback);
+  e.userData.fallback = fallback;
+  // Hit/collision center at y=0.5 (same as live); sprite offset down so feet stay on the sand.
+  attachBillboard(e, "./sprites/hostile.png", 1.05, -0.5);
   e.position.set(Math.cos(a) * 28, 0.5, Math.sin(a) * 28);
-  e.userData = { hp: 3, mode: "seek", carry: false, cool: 0 };
+  e.userData.hp = 3;
+  e.userData.mode = "seek";
+  e.userData.carry = false;
+  e.userData.cool = 0;
   scene.add(e);
   enemies.push(e);
 }
@@ -649,13 +725,11 @@ $("pick-dragon").onclick = () => start("dragon");
 
 function start(species) {
   state.species = species;
-  scene.remove(player);
-  const next = figure(species);
-  next.position.copy(player.position);
-  player.clear();
   while (player.children.length) player.remove(player.children[0]);
-  next.children.slice().forEach((c) => player.add(c));
-  player.userData.gun = next.userData.gun;
+  delete player.userData.sprite;
+  equipFigure(player, species);
+  if (!player.parent) scene.add(player);
+  if (player.userData.gun) player.userData.gun.visible = state.weapon;
   if (species === "dragon") dragonMount.visible = false;
   $("boot").style.display = "none";
   canvas.requestPointerLock();
